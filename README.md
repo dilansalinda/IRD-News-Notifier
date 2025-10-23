@@ -25,8 +25,8 @@ This is ideal for running as a daily automated task (e.g., a cron job) to stay u
 
 1.  **Clone the Repository**
     ```bash
-    git clone [https://github.com/your-username/ird-annulments-tracker.git](https://github.com/your-username/ird-annulments-tracker.git)
-    cd ird-annulments-tracker
+    git clone https://github.com/dilansalinda/IRD-News-Notifier.git
+    cd IRD-News-Notifier
     ```
 
 2.  **Create a Virtual Environment (Recommended)**
