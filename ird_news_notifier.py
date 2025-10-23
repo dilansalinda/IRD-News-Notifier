@@ -58,8 +58,8 @@ def fetch_latest_news():
             continue
 
     # Sort newest first
-    return sorted(records, key=lambda x: datetime.strptime(x["date"], "%d-%m-%Y"), reverse=True)
-
+    # return sorted(records, key=lambda x: datetime.strptime(x["date"], "%d-%m-%Y"), reverse=True)
+        return records
 
 def send_email(subject, body):
     msg = MIMEMultipart()
