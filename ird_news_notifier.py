@@ -60,10 +60,6 @@ if __name__ == "__main__":
     else:
         news_items = [n for n in all_news if n["date"] == "17-10-2025"]
 
-        if not news_items:
-                print("No news found.")
-                return
-
         body_lines = []
     for n in news_items:
         body_lines.append(f"{n['date']} - {n['title']}\n{n['description']}\n{n['url']}\n")
