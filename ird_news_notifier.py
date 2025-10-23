@@ -1,5 +1,11 @@
 import requests
 from bs4 import BeautifulSoup
+import os
+import smtplib
+from email.mime.text import MIMEText
+from email.mime.multipart import MIMEMultipart
+from datetime import datetime
+import urllib3
 
 URL = "https://www.ird.gov.lk/en/sitepages/News%20and%20Notices.aspx"
 
