@@ -4,8 +4,7 @@ import os
 import smtplib
 from email.mime.text import MIMEText
 from email.mime.multipart import MIMEMultipart
-from datetime import datetime, date, timezone
-from datetime import datetime
+from datetime import datetime, date
 import urllib3
 
 urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
@@ -41,7 +40,8 @@ def fetch_ird_news():
                 title = title_tag.get_text(strip=True)
                 link = link_tag.get("href", "").strip()
                 desc = link_tag.get_text(strip=True)
-                date = date_tag.get_text(strip=True)
+                # .replace() is added to clean up potential non-breaking spaces
+                date_str = date_tag.get_text(strip=True).replace("\r", "").replace("\n", "").strip()
                 news_list.append(
                     {
                         "title": title,
@@ -49,7 +49,7 @@ def fetch_ird_news():
                         "link": link
                         if link.startswith("http")
                         else f"https://www.ird.gov.lk{link}",
-                        "date": date,
+                        "date": date_str,  # Store the date as a string
                     }
                 )
         i += 3
@@ -66,14 +66,10 @@ def send_email(subject, body):
     with smtplib.SMTP_SSL("smtp.gmail.com", 465) as server:
         server.login(SENDER_EMAIL, APP_PASSWORD)
         server.send_message(msg)
+    print(f"✅ Email sent to {RECEIVER_EMAIL}")
 
 
-def to_local_date(dt):
-    if dt.tzinfo:
-        return dt.astimezone().date()  # convert to local timezone then date()
-    else:
-        return dt.date()  # treat naive as local
-
+# The to_local_date function is no longer needed and has been removed.
 
 if __name__ == "__main__":
     print("[INFO] Fetching IRD news...")
@@ -82,21 +78,36 @@ if __name__ == "__main__":
     if not all_news:
         print("No news found.")
     else:
-        news_items = [n for n in all_news if n["date"] == "17-10-2025"]
         today = date.today()
-        filtered = [it for it in news_items if to_local_date(it["date"]) == today]
-        body_lines = []
-        for n in news_items:
-            body_lines.append(f"{n['date']} - {n['title']}\n{n['desc']}\n{n['link']}\n")
+        todays_news = []
 
+        # Filter for news items published today
+        for item in all_news:
+            try:
+                # Convert the date string (e.g., "17-10-2025") to a date object
+                item_date = datetime.strptime(item["date"], "%d-%m-%Y").date()
+                
+                # Compare the item's date object to today's date object
+                if item_date == today:
+                    todays_news.append(item)
+            except ValueError:
+                # Handle any items that don't have a parseable date
+                print(f"[WARN] Skipping item with unparseable date: {item['date']}")
+                
+        if not todays_news:
+            print(f"No new news found for today ({today}).")
+        else:
+            print(f"Found {len(todays_news)} new items for today ({today}):")
+            body_lines = []
+            
+            # 1. Build the *entire* email body first
+            for n in todays_news:
+                print(f"  - {n['title']}")
+                body_lines.append(f"{n['date']} - {n['title']}\n{n['desc']}\n{n['link']}\n")
+
+            # 2. Join all news items into a single string
             body = "\n".join(body_lines)
-            print(body)
+            
+            # 3. Send *one* email with all of today's news
+            print("\n[INFO] Sending email...")
             send_email("🔔 New IRD News/Notices", body)
-            print(f"✅ Sent {len(news_items)} new announcements via email.")
-
-        # print(f"\nNews published on 17-10-2025 ({len(filtered_news)} items):\n")
-        # for item in filtered_news:
-        #     print(f"- {item['title']}")
-        #     print(f"  Description: {item['desc']}")
-        #     print(f"  Date: {item['date']}")
-        #     print(f"  Link: {item['link']}\n")
