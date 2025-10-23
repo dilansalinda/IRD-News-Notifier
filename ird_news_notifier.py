@@ -38,6 +38,19 @@ def fetch_ird_news():
     return news_list
 
 
+
+def send_email(subject, body):
+    msg = MIMEMultipart()
+    msg["From"] = SENDER_EMAIL
+    msg["To"] = RECEIVER_EMAIL
+    msg["Subject"] = subject
+    msg.attach(MIMEText(body, "plain", "utf-8"))
+
+    with smtplib.SMTP_SSL("smtp.gmail.com", 465) as server:
+        server.login(SENDER_EMAIL, APP_PASSWORD)
+        server.send_message(msg)
+
+
 if __name__ == "__main__":
     print("[INFO] Fetching IRD news...")
     all_news = fetch_ird_news()
@@ -45,10 +58,24 @@ if __name__ == "__main__":
     if not all_news:
         print("No news found.")
     else:
-        filtered_news = [n for n in all_news if n["date"] == "17-10-2025"]
-        print(f"\nNews published on 17-10-2025 ({len(filtered_news)} items):\n")
-        for item in filtered_news:
-            print(f"- {item['title']}")
-            print(f"  Description: {item['desc']}")
-            print(f"  Date: {item['date']}")
-            print(f"  Link: {item['link']}\n")
+        news_items = [n for n in all_news if n["date"] == "17-10-2025"]
+
+        if not news_items:
+                print("No news found.")
+                return
+
+        body_lines = []
+    for n in news_items:
+        body_lines.append(f"{n['date']} - {n['title']}\n{n['description']}\n{n['url']}\n")
+
+    body = "\n".join(body_lines)
+
+    send_email("🔔 New IRD News/Notices", body)
+    print(f"✅ Sent {len(news_items)} new announcements via email.")
+
+        # print(f"\nNews published on 17-10-2025 ({len(filtered_news)} items):\n")
+        # for item in filtered_news:
+        #     print(f"- {item['title']}")
+        #     print(f"  Description: {item['desc']}")
+        #     print(f"  Date: {item['date']}")
+        #     print(f"  Link: {item['link']}\n")
