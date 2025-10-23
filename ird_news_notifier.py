@@ -6,9 +6,13 @@ from email.mime.text import MIMEText
 from email.mime.multipart import MIMEMultipart
 from datetime import datetime
 import urllib3
+urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 
 URL = "https://www.ird.gov.lk/en/sitepages/News%20and%20Notices.aspx"
-
+SENDER_EMAIL = os.getenv("SENDER_EMAIL")
+RECEIVER_EMAIL = os.getenv("RECEIVER_EMAIL")
+APP_PASSWORD = os.getenv("APP_PASSWORD")
+STORED_FILE = "last_news_date.txt"
 
 def fetch_ird_news():
     response = requests.get(URL, verify=False)  # temporarily ignore SSL error
