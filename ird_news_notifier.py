@@ -4,8 +4,10 @@ import os
 import smtplib
 from email.mime.text import MIMEText
 from email.mime.multipart import MIMEMultipart
+from datetime import datetime, date, timezone
 from datetime import datetime
 import urllib3
+
 urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 
 URL = "https://www.ird.gov.lk/en/sitepages/News%20and%20Notices.aspx"
@@ -13,6 +15,7 @@ SENDER_EMAIL = os.getenv("SENDER_EMAIL")
 RECEIVER_EMAIL = os.getenv("RECEIVER_EMAIL")
 APP_PASSWORD = os.getenv("APP_PASSWORD")
 STORED_FILE = "last_news_date.txt"
+
 
 def fetch_ird_news():
     response = requests.get(URL, verify=False)  # temporarily ignore SSL error
@@ -65,6 +68,13 @@ def send_email(subject, body):
         server.send_message(msg)
 
 
+def to_local_date(dt):
+    if dt.tzinfo:
+        return dt.astimezone().date()  # convert to local timezone then date()
+    else:
+        return dt.date()  # treat naive as local
+
+
 if __name__ == "__main__":
     print("[INFO] Fetching IRD news...")
     all_news = fetch_ird_news()
@@ -72,11 +82,12 @@ if __name__ == "__main__":
     if not all_news:
         print("No news found.")
     else:
+        news_items = [n for n in all_news if n["date"] == "17-10-2025"]
+        today = date.today()
+        filtered = [it for it in news_items if to_local_date(it["date"]) == today]
         body_lines = []
         for n in news_items:
-            body_lines.append(
-                f"{n['date']} - {n['title']}\n{n['desc']}\n{n['link']}\n"
-            )
+            body_lines.append(f"{n['date']} - {n['title']}\n{n['desc']}\n{n['link']}\n")
 
             body = "\n".join(body_lines)
             print(body)
