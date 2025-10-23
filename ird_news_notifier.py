@@ -7,13 +7,13 @@ URL = "https://www.ird.gov.lk/en/sitepages/News%20and%20Notices.aspx"
 def fetch_ird_news():
     response = requests.get(URL, verify=False)  # temporarily ignore SSL error
     soup = BeautifulSoup(response.text, "html.parser")
-    print(response)
+
     # Find the news table
     news_table = soup.find("table", class_="news-table")
     if not news_table:
         print("No news table found. Check the page structure.")
         return []
-    print(news_table)
+
     rows = news_table.find_all("tr")
     news_list = []
     i = 0
@@ -70,7 +70,7 @@ if __name__ == "__main__":
             )
 
             body = "\n".join(body_lines)
-
+            print(body)
             send_email("🔔 New IRD News/Notices", body)
             print(f"✅ Sent {len(news_items)} new announcements via email.")
 
