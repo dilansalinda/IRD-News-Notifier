@@ -5,111 +5,71 @@ import smtplib
 from email.mime.text import MIMEText
 from email.mime.multipart import MIMEMultipart
 from datetime import datetime
+import time
+from dateutil import parser as dateparser  # pip install python-dateutil
 import urllib3
-
 urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
+BASE = "https://www.ird.gov.lk"  # replace with the real IRD News URL
+LISTING_URL = BASE + "/en/sitepages/News%20and%20Notices.aspx"  # adjust to the site’s news/archive listing URL
 
-URL = "https://www.ird.gov.lk/en/sitepages/News%20and%20Notices.aspx"
 SENDER_EMAIL = os.getenv("SENDER_EMAIL")
 RECEIVER_EMAIL = os.getenv("RECEIVER_EMAIL")
 APP_PASSWORD = os.getenv("APP_PASSWORD")
 STORED_FILE = "last_news_date.txt"
+TARGET_DATE = datetime(2025, 10, 17).date()
 
+HEADERS = {
+    "User-Agent": "MyScraper/1.0 (+https://your-org.example/contact)",
+}
 
-def fetch_latest_news():
-    resp = requests.get(URL, verify=False, timeout=20)
+TARGET_DATE = datetime(2025, 10, 17).date()
+
+def fetch(url):
+    resp = requests.get(url, headers=HEADERS, timeout=15)
     resp.raise_for_status()
-    soup = BeautifulSoup(resp.text, "html.parser")
+    return resp.text
 
-    table = soup.find("table", {"class": "news-table"})
-    if not table:
-        print("❌ Could not find news table.")
-        return []
+def parse_listing(html):
+    soup = BeautifulSoup(html, "html.parser")
+    # Find article nodes. You must adapt the selector to the IRD site structure.
+    # e.g., articles = soup.select("article.news-item")
+    articles = soup.select(".news-item")  # example selector; change as needed
+    results = []
+    for a in articles:
+        # Adapt child selectors to the site's HTML
+        title_tag = a.select_one(".title") or a.select_one("h2 a")
+        link_tag = title_tag.select_one("a") if title_tag and title_tag.name != "a" else title_tag
+        date_tag = a.select_one(".date") or a.select_one(".meta time")
 
-    rows = table.find_all("tr")
-    records = []
+        title = title_tag.get_text(strip=True) if title_tag else None
+        url = (link_tag["href"] if link_tag and link_tag.has_attr("href") else None)
+        if url and url.startswith("/"):
+            url = BASE + url
 
-    # Parse rows in groups of 3 (title, description+link, date)
-    for i in range(0, len(rows), 3):
-        try:
-            title_tag = rows[i].find("h5")
-            link_tag = rows[i + 1].find("a", href=True)
-            desc_tag = rows[i + 1].find("p")
-            date_tag = rows[i + 2].find("td", {"class": "td-ntime"})
+        # Parse date text into a date object
+        date_text = date_tag.get_text(strip=True) if date_tag else None
+        published = None
+        if date_text:
+            try:
+                published = dateparser.parse(date_text, dayfirst=True).date()
+            except Exception:
+                published = None
 
-            if not (title_tag and link_tag and date_tag):
-                continue
+        results.append({"title": title, "url": url, "date": published})
+    return results
 
-            title = title_tag.get_text(strip=True)
-            desc = desc_tag.get_text(strip=True) if desc_tag else ""
-            date = date_tag.get_text(strip=True)
-            url = link_tag["href"].strip()
+def find_articles_for_date():
+    html = fetch(LISTING_URL)
+    items = parse_listing(html)
 
-            if not url.startswith("http"):
-                url = "https://www.ird.gov.lk" + url
-
-            records.append({
-                "title": title,
-                "description": desc,
-                "date": date,
-                "url": url
-            })
-        except Exception:
-            continue
-
-    # Sort newest first
-    # return sorted(records, key=lambda x: datetime.strptime(x["date"], "%d-%m-%Y"), reverse=True)
-        return records
-
-def send_email(subject, body):
-    msg = MIMEMultipart()
-    msg["From"] = SENDER_EMAIL
-    msg["To"] = RECEIVER_EMAIL
-    msg["Subject"] = subject
-    msg.attach(MIMEText(body, "plain", "utf-8"))
-
-    with smtplib.SMTP_SSL("smtp.gmail.com", 465) as server:
-        server.login(SENDER_EMAIL, APP_PASSWORD)
-        server.send_message(msg)
-
-
-def main():
-    print(f"[{datetime.now()}] Checking IRD News & Notices...")
-    news_items = fetch_latest_news()
-
-    if not news_items:
-        print("No news found.")
-        return
-
-    # Read last date
-    last_date = None
-    if os.path.exists(STORED_FILE):
-        with open(STORED_FILE, "r") as f:
-            last_date = f.read().strip()
-
-    new_items = []
-    for item in news_items:
-        if last_date is None or item["date"] > last_date:
-            new_items.append(item)
-
-    if not new_items:
-        print("No new news since last run.")
-        return
-
-    body_lines = []
-    for n in new_items:
-        body_lines.append(f"{n['date']} - {n['title']}\n{n['description']}\n{n['url']}\n")
-
-    body = "\n".join(body_lines)
-
-    send_email("🔔 New IRD News/Notices", body)
-    print(f"✅ Sent {len(new_items)} new announcements via email.")
-
-    # Update last date
-    latest_date = news_items[0]["date"]
-    with open(STORED_FILE, "w") as f:
-        f.write(latest_date)
-
+    # If listing paginates, iterate pages (not shown). Filter by target date:
+    matched = [it for it in items if it["date"] == TARGET_DATE]
+    return matched
 
 if __name__ == "__main__":
-    main()
+    matches = find_articles_for_date()
+    if not matches:
+        print("No matches found on the listing page. Try paginating or checking article pages.")
+    else:
+        for m in matches:
+            print(m["date"], m["title"], m["url"])
