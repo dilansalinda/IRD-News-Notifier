@@ -3,6 +3,7 @@ from bs4 import BeautifulSoup
 
 URL = "https://www.ird.gov.lk/en/sitepages/News%20and%20Notices.aspx"
 
+
 def fetch_ird_news():
     response = requests.get(URL, verify=False)  # temporarily ignore SSL error
     soup = BeautifulSoup(response.text, "html.parser")
@@ -28,15 +29,18 @@ def fetch_ird_news():
                 link = link_tag.get("href", "").strip()
                 desc = link_tag.get_text(strip=True)
                 date = date_tag.get_text(strip=True)
-                news_list.append({
-                    "title": title,
-                    "desc": desc,
-                    "link": link if link.startswith("http") else f"https://www.ird.gov.lk{link}",
-                    "date": date
-                })
+                news_list.append(
+                    {
+                        "title": title,
+                        "desc": desc,
+                        "link": link
+                        if link.startswith("http")
+                        else f"https://www.ird.gov.lk{link}",
+                        "date": date,
+                    }
+                )
         i += 3
     return news_list
-
 
 
 def send_email(subject, body):
@@ -61,7 +65,9 @@ if __name__ == "__main__":
         news_items = [n for n in all_news if n["date"] == "17-10-2025"]
         body_lines = []
         for n in news_items:
-            body_lines.append(f"{n['date']} - {n['title']}\n{n['description']}\n{n['url']}\n")
+            body_lines.append(
+                f"{n['date']} - {n['title']}\n{n['description']}\n{n['url']}\n"
+            )
 
             body = "\n".join(body_lines)
 
