@@ -59,15 +59,14 @@ if __name__ == "__main__":
         print("No news found.")
     else:
         news_items = [n for n in all_news if n["date"] == "17-10-2025"]
-
         body_lines = []
-    for n in news_items:
-        body_lines.append(f"{n['date']} - {n['title']}\n{n['description']}\n{n['url']}\n")
+        for n in news_items:
+            body_lines.append(f"{n['date']} - {n['title']}\n{n['description']}\n{n['url']}\n")
 
-    body = "\n".join(body_lines)
+            body = "\n".join(body_lines)
 
-    send_email("🔔 New IRD News/Notices", body)
-    print(f"✅ Sent {len(news_items)} new announcements via email.")
+            send_email("🔔 New IRD News/Notices", body)
+            print(f"✅ Sent {len(news_items)} new announcements via email.")
 
         # print(f"\nNews published on 17-10-2025 ({len(filtered_news)} items):\n")
         # for item in filtered_news:
