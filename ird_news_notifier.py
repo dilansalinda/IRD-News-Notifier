@@ -25,7 +25,7 @@ HEADERS = {
 TARGET_DATE = datetime(2025, 10, 17).date()
 
 def fetch(url):
-    resp = requests.get(url, headers=HEADERS, timeout=15)
+    resp = requests.get(url, headers=HEADERS, verify=False, timeout=15)
     resp.raise_for_status()
     return resp.text
 
