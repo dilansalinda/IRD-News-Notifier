@@ -4,6 +4,8 @@ import os
 import smtplib
 from email.mime.text import MIMEText
 from email.mime.multipart import MIMEMultipart
+import urllib3
+urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 from datetime import datetime
 
 # Configuration (using env vars)
@@ -14,7 +16,7 @@ APP_PASSWORD = os.getenv("APP_PASSWORD")
 STORED_FILE = "last_news.txt"
 
 def fetch_latest_news():
-    resp = requests.get(URL)
+    resp = requests.get(URL, verify=False)
     resp.raise_for_status()
     soup = BeautifulSoup(resp.text, "html.parser")
 
