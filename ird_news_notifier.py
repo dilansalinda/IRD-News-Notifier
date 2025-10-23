@@ -66,7 +66,7 @@ if __name__ == "__main__":
         body_lines = []
         for n in news_items:
             body_lines.append(
-                f"{n['date']} - {n['title']}\n{n['description']}\n{n['url']}\n"
+                f"{n['date']} - {n['title']}\n{n['desc']}\n{n['link']}\n"
             )
 
             body = "\n".join(body_lines)
