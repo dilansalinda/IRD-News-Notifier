@@ -1,0 +1,30 @@
+name: IRD News Notifier
+
+on:
+  schedule:
+    - cron: "30 22 * * *" # Every day at 04:00 AM Sri Lanka Time (UTC+5:30 → 22:30 UTC)
+  workflow_dispatch: # Allow manual trigger
+
+jobs:
+  run-script:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+
+      - name: Install dependencies
+        run: |
+          pip install requests beautifulsoup4
+
+      - name: Run IRD News Notifier
+        env:
+          SENDER_EMAIL: ${{ secrets.SENDER_EMAIL }}
+          RECEIVER_EMAIL: ${{ secrets.RECEIVER_EMAIL }}
+          APP_PASSWORD: ${{ secrets.APP_PASSWORD }}
+        run: python ird_news_notifier.py
