@@ -4,92 +4,112 @@ import os
 import smtplib
 from email.mime.text import MIMEText
 from email.mime.multipart import MIMEMultipart
-import urllib3
-urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 from datetime import datetime
+import urllib3
 
-# Configuration (using env vars)
-URL = "https://www.ird.gov.lk/si/sitepages/News%20and%20Notices.aspx"
+urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
+
+URL = "https://www.ird.gov.lk/en/sitepages/News%20and%20Notices.aspx"
 SENDER_EMAIL = os.getenv("SENDER_EMAIL")
 RECEIVER_EMAIL = os.getenv("RECEIVER_EMAIL")
 APP_PASSWORD = os.getenv("APP_PASSWORD")
-STORED_FILE = "last_news.txt"
+STORED_FILE = "last_news_date.txt"
+
 
 def fetch_latest_news():
-    resp = requests.get(URL, verify=False)
+    resp = requests.get(URL, verify=False, timeout=20)
     resp.raise_for_status()
     soup = BeautifulSoup(resp.text, "html.parser")
 
-    # Based on inspecting similar SharePoint‐style pages from IRD Sri Lanka:
-    # Look for the list of announcements as <div> or <ul> etc.
-    # Example: a container with class “newslist” or <table> with certain id
-    # (You'll need to inspect with browser DevTools.)
+    table = soup.find("table", {"class": "news-table"})
+    if not table:
+        print("❌ Could not find news table.")
+        return []
 
+    rows = table.find_all("tr")
     records = []
 
-    # Suppose announcements are in a <div> with id “NewsAndNoticesList” and each <a> inside
-    for a in soup.select("div[id*='NewsAndNotices'] a"):  
-        title = a.get_text(strip=True)
-        href = a.get("href")
-        if not href:
+    # Parse rows in groups of 3 (title, description+link, date)
+    for i in range(0, len(rows), 3):
+        try:
+            title_tag = rows[i].find("h5")
+            link_tag = rows[i + 1].find("a", href=True)
+            desc_tag = rows[i + 1].find("p")
+            date_tag = rows[i + 2].find("td", {"class": "td-ntime"})
+
+            if not (title_tag and link_tag and date_tag):
+                continue
+
+            title = title_tag.get_text(strip=True)
+            desc = desc_tag.get_text(strip=True) if desc_tag else ""
+            date = date_tag.get_text(strip=True)
+            url = link_tag["href"].strip()
+
+            if not url.startswith("http"):
+                url = "https://www.ird.gov.lk" + url
+
+            records.append({
+                "title": title,
+                "description": desc,
+                "date": date,
+                "url": url
+            })
+        except Exception:
             continue
 
-        # Normalize link – if relative, make absolute
-        if href.startswith("/"):
-            href = "https://www.ird.gov.lk" + href
+    # Sort newest first
+    return sorted(records, key=lambda x: datetime.strptime(x["date"], "%d-%m-%Y"), reverse=True)
 
-        records.append({
-            "title": title,
-            "url": href
-        })
-
-    return records
 
 def send_email(subject, body):
     msg = MIMEMultipart()
     msg["From"] = SENDER_EMAIL
     msg["To"] = RECEIVER_EMAIL
     msg["Subject"] = subject
-    msg.attach(MIMEText(body, "plain"))
+    msg.attach(MIMEText(body, "plain", "utf-8"))
 
     with smtplib.SMTP_SSL("smtp.gmail.com", 465) as server:
         server.login(SENDER_EMAIL, APP_PASSWORD)
         server.send_message(msg)
 
+
 def main():
     print(f"[{datetime.now()}] Checking IRD News & Notices...")
-    news = fetch_latest_news()
+    news_items = fetch_latest_news()
 
-    if not news:
-        print("No news found with selector.")
+    if not news_items:
+        print("No news found.")
         return
 
-    # Load old
-    old_titles = set()
+    # Read last date
+    last_date = None
     if os.path.exists(STORED_FILE):
-        with open(STORED_FILE, "r", encoding="utf-8") as f:
-            for ln in f:
-                old_titles.add(ln.strip())
+        with open(STORED_FILE, "r") as f:
+            last_date = f.read().strip()
 
-    # Filter new items
-    new_items = [item for item in news if item["title"] not in old_titles]
+    new_items = []
+    for item in news_items:
+        if last_date is None or item["date"] > last_date:
+            new_items.append(item)
 
-    if new_items:
-        print(f"Found {len(new_items)} new items.")
-        # Format email body
-        body_lines = []
-        for it in new_items:
-            body_lines.append(f"{it['title']}\n{it['url']}\n")
-        body = "\n".join(body_lines)
+    if not new_items:
+        print("No new news since last run.")
+        return
 
-        send_email("New IRD Announcement(s)", body)
+    body_lines = []
+    for n in new_items:
+        body_lines.append(f"{n['date']} - {n['title']}\n{n['description']}\n{n['url']}\n")
 
-        # Update stored list (we write all fetched titles for next time)
-        with open(STORED_FILE, "w", encoding="utf-8") as f:
-            for it in news:
-                f.write(it["title"] + "\n")
-    else:
-        print("No new announcements since last check.")
+    body = "\n".join(body_lines)
+
+    send_email("🔔 New IRD News/Notices", body)
+    print(f"✅ Sent {len(new_items)} new announcements via email.")
+
+    # Update last date
+    latest_date = news_items[0]["date"]
+    with open(STORED_FILE, "w") as f:
+        f.write(latest_date)
+
 
 if __name__ == "__main__":
     main()
