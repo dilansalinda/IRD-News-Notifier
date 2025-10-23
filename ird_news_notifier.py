@@ -35,6 +35,7 @@ def parse_listing(html):
     # e.g., articles = soup.select("article.news-item")
     articles = soup.select(".news-item")  # example selector; change as needed
     results = []
+    print(articles)
     for a in articles:
         # Adapt child selectors to the site's HTML
         title_tag = a.select_one(".title") or a.select_one("h2 a")
