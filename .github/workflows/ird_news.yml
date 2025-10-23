@@ -19,6 +19,8 @@ jobs:
 
       - name: Install dependencies
         run: pip install requests beautifulsoup4
+
+      - name: Install dateutil dependencies
         run: pip install --upgrade python-dateutil
 
       - name: Run script
