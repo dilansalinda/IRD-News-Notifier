@@ -6,18 +6,19 @@ from email.mime.text import MIMEText
 from email.mime.multipart import MIMEMultipart
 from datetime import datetime, date
 import urllib3
-
 urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 
-URL = "https://www.ird.gov.lk/en/sitepages/News%20and%20Notices.aspx"
+BASE_URL = os.getenv("BASE_URL","https://www.ird.gov.lk")
+PATH = os.getenv("PATH","/sitepages/News and Notices.aspx")
+LANGUAGE = os.getenv("LANGUAGE", "/en/")
 SENDER_EMAIL = os.getenv("SENDER_EMAIL")
 RECEIVER_EMAIL = os.getenv("RECEIVER_EMAIL")
 APP_PASSWORD = os.getenv("APP_PASSWORD")
-STORED_FILE = "last_news_date.txt"
 
+encodedURL = urllib.parse.quote(BASE_URL + "/" + LANGUAGE + PATH)
 
 def fetch_ird_news():
-    response = requests.get(URL, verify=False)  # temporarily ignore SSL error
+    response = requests.get(encodedURL, verify=False) 
     soup = BeautifulSoup(response.text, "html.parser")
 
     # Find the news table
@@ -68,9 +69,6 @@ def send_email(subject, body):
         server.send_message(msg)
     print(f"✅ Email sent to {RECEIVER_EMAIL}")
 
-
-# The to_local_date function is no longer needed and has been removed.
-
 if __name__ == "__main__":
     print("[INFO] Fetching IRD news...")
     all_news = fetch_ird_news()
@@ -81,10 +79,9 @@ if __name__ == "__main__":
         today = date.today()
         todays_news = []
 
-        # Filter for news items published today
         for item in all_news:
             try:
-                # Convert the date string (e.g., "17-10-2025") to a date object
+    
                 item_date = datetime.strptime(item["date"], "%d-%m-%Y").date()
                 
                 # Compare the item's date object to today's date object
